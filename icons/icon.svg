@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+    <linearGradient id="tooth" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E6F7F5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Subtle clinical shine -->
+  <circle cx="140" cy="120" r="140" fill="#FFFFFF" opacity="0.08"/>
+  <!-- Stylized tooth -->
+  <path d="M188 122c-46 0-80 37-80 86 0 42 15 80 28 119 11 33 20 67 40 67 16 0 24-20 35-48 9-23 18-38 45-38s36 15 45 38c11 28 19 48 35 48 20 0 29-34 40-67 13-39 28-77 28-119 0-49-34-86-80-86-26 0-44 10-68 20-24-10-42-20-68-20z" fill="url(#tooth)"/>
+  <!-- Subtle percentage badge -->
+  <circle cx="364" cy="364" r="76" fill="#0B544F" stroke="#FFFFFF" stroke-width="14"/>
+  <text x="364" y="390" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', sans-serif" font-size="78" font-weight="800" fill="#FFFFFF">%</text>
+</svg>

@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('color-scheme') ?? 'light dark';
+    } catch {}
+  </script>
+  <title>DentaSuivi — Compta Cabinet</title>
+  <meta name="description" content="Suivi quotidien des actes dentaires, paiements patients, frais de laboratoire et calcul du pourcentage mensuel.">
+  <meta name="theme-color" content="#0F766E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="DentaSuivi">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="header-row">
+        <div class="brand-lockup">
+          <img src="./icons/icon.svg" alt="" width="34" height="34" class="brand-icon">
+          <div>
+            <p class="brand-kicker" id="header-practitioner">Dr. FZ</p>
+            <h1 class="header-title" id="header-view-title">Journal du jour</h1>
+          </div>
+        </div>
+        <button type="button" class="pct-pill" id="header-pct-pill" aria-label="Modifier le pourcentage simulé">
+          <span class="pct-pill-label">Part</span>
+          <strong id="header-pct-value">40 %</strong>
+        </button>
+      </div>
+    </header>
+
+    <!-- Backup Nudge Banner (shown only when needed) -->
+    <div class="backup-banner" id="backup-banner" hidden>
+      <div class="backup-banner-text">
+        <strong>Pensez à sauvegarder</strong>
+        <span id="backup-banner-detail">Plusieurs actes non sauvegardés sur iCloud Drive.</span>
+      </div>
+      <button type="button" class="btn-chip-primary" id="banner-backup-btn">Sauvegarder</button>
+    </div>
+
+    <main class="app-main" id="app-main">
+      <!-- ================= VIEW 1: JOURNAL ================= -->
+      <section class="view" id="view-journal" aria-labelledby="journal-heading">
+        <h2 id="journal-heading" class="visually-hidden">Journal quotidien des actes</h2>
+
+        <!-- Date Navigator -->
+        <div class="date-bar card">
+          <button type="button" class="icon-btn" id="prev-day-btn" aria-label="Jour précédent">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="date-center">
+            <label class="date-picker-trigger" for="journal-date-input">
+              <span class="date-readable" id="journal-date-label">Aujourd'hui</span>
+              <input type="date" id="journal-date-input" class="date-native-input" aria-label="Choisir une date">
+            </label>
+            <button type="button" class="today-link" id="jump-today-btn" hidden>Revenir à aujourd'hui</button>
+          </div>
+          <button type="button" class="icon-btn" id="next-day-btn" aria-label="Jour suivant">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <!-- Day KPI Summary -->
+        <div class="kpi-hero card">
+          <div class="kpi-hero-top">
+            <div>
+              <span class="kpi-eyebrow">Ma part estimée (<span id="day-pct-badge">40 %</span>)</span>
+              <div class="kpi-big-amount" id="day-share-amount">0 DH</div>
+            </div>
+            <div class="kpi-count-badge" id="day-acts-count">0 acte</div>
+          </div>
+          <div class="kpi-grid-3">
+            <div class="kpi-mini">
+              <span class="kpi-mini-label">Facturé</span>
+              <strong class="kpi-mini-value" id="day-billed">0 DH</strong>
+            </div>
+            <div class="kpi-mini">
+              <span class="kpi-mini-label">Encaissé</span>
+              <strong class="kpi-mini-value text-success" id="day-collected">0 DH</strong>
+            </div>
+            <div class="kpi-mini">
+              <span class="kpi-mini-label">Frais labo</span>
+              <strong class="kpi-mini-value text-muted" id="day-lab">0 DH</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Search Filter -->
+        <div class="search-row">
+          <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input type="search" id="journal-search" placeholder="Patient, dossier, acte…" autocomplete="off">
+          </div>
+          <label class="toggle-all-days">
+            <input type="checkbox" id="search-all-dates">
+            <span>Tout</span>
+          </label>
+        </div>
+
+        <!-- Acts List -->
+        <div id="journal-list" class="acts-list" aria-live="polite"></div>
+      </section>
+
+      <!-- ================= VIEW 2: MOIS & SIMULATEUR % ================= -->
+      <section class="view" id="view-month" aria-labelledby="month-heading" hidden>
+        <h2 id="month-heading" class="visually-hidden">Comptabilité mensuelle et simulateur de pourcentage</h2>
+
+        <!-- Month Selector -->
+        <div class="date-bar card">
+          <button type="button" class="icon-btn" id="prev-month-btn" aria-label="Mois précédent">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="date-center">
+            <span class="date-readable" id="month-label">Décembre 2026</span>
+            <span class="date-sub" id="month-days-worked">0 jour travaillé</span>
+          </div>
+          <button type="button" class="icon-btn" id="next-month-btn" aria-label="Mois suivant">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <!-- Interactive Percentage Simulator Card -->
+        <div class="sim-card card">
+          <div class="sim-top">
+            <div>
+              <span class="kpi-eyebrow">À percevoir ce mois</span>
+              <div class="sim-amount" id="month-share-amount">0 DH</div>
+            </div>
+            <div class="sim-pct-display">
+              <strong id="sim-pct-big">40 %</strong>
+            </div>
+          </div>
+
+          <div class="sim-slider-wrap">
+            <label for="pct-slider" class="visually-hidden">Pourcentage de rétrocession</label>
+            <input type="range" id="pct-slider" min="10" max="70" step="1" value="40">
+            <div class="sim-presets" role="group" aria-label="Pourcentages rapides">
+              <button type="button" class="preset-chip" data-pct="30">30 %</button>
+              <button type="button" class="preset-chip" data-pct="35">35 %</button>
+              <button type="button" class="preset-chip" data-pct="40">40 %</button>
+              <button type="button" class="preset-chip" data-pct="45">45 %</button>
+              <button type="button" class="preset-chip" data-pct="50">50 %</button>
+            </div>
+          </div>
+
+          <!-- Calculation Rules -->
+          <div class="sim-rules">
+            <div class="rule-group">
+              <span class="rule-label">Calculer sur</span>
+              <div class="segmented" role="group" aria-label="Base de calcul">
+                <button type="button" class="seg-btn" data-calc-base="collected">Encaissé</button>
+                <button type="button" class="seg-btn" data-calc-base="billed">Facturé</button>
+              </div>
+            </div>
+            <div class="rule-group">
+              <label class="rule-label" for="lab-rule-select">Frais de labo</label>
+              <select id="lab-rule-select" class="compact-select">
+                <option value="deduct_before">Déduits avant % → (Base − Labo) × %</option>
+                <option value="no_deduct">Non déduits → Base × %</option>
+                <option value="split_50_after">Partagés 50/50 → Base × % − Labo/2</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Transparent Breakdown -->
+          <dl class="breakdown-list">
+            <div class="breakdown-row">
+              <dt>Total facturé (<span id="month-acts-count">0</span> actes)</dt>
+              <dd id="month-billed">0 DH</dd>
+            </div>
+            <div class="breakdown-row">
+              <dt>Total encaissé</dt>
+              <dd class="text-success" id="month-collected">0 DH</dd>
+            </div>
+            <div class="breakdown-row">
+              <dt>Reste à encaisser</dt>
+              <dd class="text-warning" id="month-remaining">0 DH</dd>
+            </div>
+            <div class="breakdown-row">
+              <dt>Frais de laboratoire</dt>
+              <dd id="month-lab">0 DH</dd>
+            </div>
+            <div class="breakdown-row breakdown-total">
+              <dt>Base nette retenue</dt>
+              <dd id="month-net-base">0 DH</dd>
+            </div>
+          </dl>
+
+          <button type="button" class="btn-secondary btn-full" id="export-month-csv-btn">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Exporter le récap du mois (Excel / CSV)
+          </button>
+        </div>
+
+        <!-- Unpaid / Partial Patients for this Month -->
+        <div class="section-block" id="unpaid-section" hidden>
+          <div class="section-header">
+            <h3 class="section-title">Paiements en attente / partiels</h3>
+            <span class="badge-warning" id="unpaid-count-badge">0</span>
+          </div>
+          <div id="unpaid-list" class="acts-list"></div>
+        </div>
+
+        <!-- Daily Breakdown Chart & List -->
+        <div class="section-block">
+          <div class="section-header">
+            <h3 class="section-title">Détail par journée</h3>
+            <span class="section-hint">Touchez un jour pour l'ouvrir</span>
+          </div>
+          <div id="month-chart" class="mini-chart card" hidden></div>
+          <div id="month-days-list" class="days-list"></div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 3: CATALOGUE D'ACTES ================= -->
+      <section class="view" id="view-catalog" aria-labelledby="catalog-heading" hidden>
+        <div class="catalog-top">
+          <div>
+            <h2 id="catalog-heading" class="section-title">Actes favoris</h2>
+            <p class="section-desc">Pré-remplissez vos tarifs habituels pour noter un acte en quelques secondes.</p>
+          </div>
+          <button type="button" class="btn-primary btn-sm" id="add-favorite-btn">+ Nouvel acte</button>
+        </div>
+        <div id="catalog-list" class="catalog-list"></div>
+      </section>
+
+      <!-- ================= VIEW 4: SAUVEGARDE & RÉGLAGES ================= -->
+      <section class="view" id="view-settings" aria-labelledby="settings-heading" hidden>
+        <h2 id="settings-heading" class="visually-hidden">Sauvegarde et réglages</h2>
+
+        <!-- iCloud Drive Backup Card -->
+        <div class="card settings-card">
+          <div class="card-title-row">
+            <div class="card-icon-badge">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div>
+              <h3 class="card-title">Sauvegarde iCloud Drive</h3>
+              <p class="card-subtitle" id="backup-status-text">Aucune sauvegarde effectuée</p>
+            </div>
+          </div>
+          <p class="helper-copy">
+            Vos données restent <strong>100 % locales et privées</strong> sur votre iPhone. En 1 clic, enregistrez une copie dans votre dossier <strong>iCloud Drive</strong> (menu Partager → « Enregistrer dans Fichiers »).
+          </p>
+          <div class="btn-stack">
+            <button type="button" class="btn-primary btn-full" id="icloud-backup-btn">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Sauvegarder vers iCloud Drive (.json)
+            </button>
+            <label class="btn-secondary btn-full file-btn-label" for="restore-file-input">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Restaurer une sauvegarde iCloud
+              <input type="file" id="restore-file-input" accept=".json,application/json" class="visually-hidden">
+            </label>
+          </div>
+          <div class="storage-stats" id="storage-stats">0 acte enregistré localement</div>
+        </div>
+
+        <!-- Profile & Default Settings -->
+        <div class="card settings-card">
+          <h3 class="card-title">Profil & préférences</h3>
+          <div class="field">
+            <label for="setting-name">Nom affiché (praticienne / cabinet)</label>
+            <input type="text" id="setting-name" placeholder="Ex. Dr. FZ" maxlength="40">
+          </div>
+          <div class="field">
+            <label for="setting-theme">Apparence</label>
+            <div class="segmented" id="theme-segmented" role="group" aria-label="Choix du thème">
+              <button type="button" class="seg-btn" data-theme="system">Système</button>
+              <button type="button" class="seg-btn" data-theme="light">Clair</button>
+              <button type="button" class="seg-btn" data-theme="dark">Sombre</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- iPhone Installation Guide -->
+        <div class="card settings-card">
+          <h3 class="card-title">Installer comme une appli sur iPhone</h3>
+          <ol class="install-steps">
+            <li>Ouvrez cette page dans <strong>Safari</strong> sur iPhone.</li>
+            <li>Touchez le bouton <strong>Partager</strong> (carré avec flèche vers le haut) en bas de l'écran.</li>
+            <li>Choisissez <strong>« Sur l'écran d'accueil »</strong> puis <strong>Ajouter</strong>.</li>
+          </ol>
+          <p class="helper-copy">L'application s'ouvrira en plein écran et fonctionnera même sans connexion internet.</p>
+        </div>
+
+        <!-- Data Reset -->
+        <div class="card settings-card">
+          <h3 class="card-title">Catalogue par défaut</h3>
+          <p class="helper-copy">Réinitialiser uniquement la liste des actes favoris suggérés (vos actes enregistrés ne sont pas touchés).</p>
+          <button type="button" class="btn-secondary btn-full" id="reset-catalog-btn">Réinitialiser les actes favoris</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Action Button for New Act (visible on Journal & Month) -->
+    <button type="button" class="fab" id="fab-add-act" aria-label="Ajouter un acte">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>Acte</span>
+    </button>
+
+    <!-- Bottom Tab Bar (iOS style) -->
+    <nav class="tab-bar" aria-label="Navigation principale">
+      <button type="button" class="tab-btn is-active" data-view="journal" aria-current="page">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 2v4M16 2v4M3 10h18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <span>Journal</span>
+      </button>
+      <button type="button" class="tab-btn" data-view="month">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="7.5" cy="7.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="16.5" cy="16.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
+        <span>Mois & %</span>
+      </button>
+      <button type="button" class="tab-btn" data-view="catalog">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Actes</span>
+      </button>
+      <button type="button" class="tab-btn" data-view="settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>iCloud</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= DIALOG 1: ADD / EDIT ACT ================= -->
+  <dialog id="act-dialog" class="sheet-dialog" closedby="any" aria-labelledby="act-dialog-title">
+    <div class="sheet-header">
+      <h1 id="act-dialog-title" class="sheet-title">Nouvel acte</h1>
+      <button type="button" class="icon-btn" id="close-act-dialog" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <form id="act-form" class="sheet-body" novalidate>
+      <input type="hidden" id="act-id">
+
+      <!-- Quick Favorite Chips -->
+      <div class="quick-favs-wrap">
+        <span class="field-mini-label">Saisie rapide (favoris)</span>
+        <div class="quick-favs-scroll" id="quick-favs-chips"></div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="act-date">Date</label>
+          <input type="date" id="act-date" required data-error="act-date-err">
+          <div id="act-date-err" class="error-msg">Veuillez indiquer la date.</div>
+        </div>
+        <div class="field">
+          <label for="act-dossier">N° de dossier</label>
+          <input type="text" id="act-dossier" placeholder="Ex. 2026-041" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="act-patient">Nom du patient</label>
+        <input type="text" id="act-patient" list="patients-datalist" placeholder="Ex. Salma Benali (ou initiales)" required autocomplete="off" data-error="act-patient-err">
+        <div id="act-patient-err" class="error-msg">Veuillez saisir le nom ou les initiales du patient.</div>
+        <datalist id="patients-datalist"></datalist>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="act-name">Acte réalisé</label>
+          <input type="text" id="act-name" placeholder="Ex. Composite, Couronne..." required autocomplete="off" data-error="act-name-err">
+          <div id="act-name-err" class="error-msg">Veuillez préciser l'acte réalisé.</div>
+        </div>
+        <div class="field">
+          <label for="act-category">Catégorie</label>
+          <select id="act-category"></select>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="act-price">Prix de l'acte (DH)</label>
+          <input type="number" id="act-price" inputmode="decimal" min="0" step="1" placeholder="0" required data-error="act-price-err">
+          <div id="act-price-err" class="error-msg">Indiquez un montant valide (≥ 0).</div>
+        </div>
+        <div class="field">
+          <label for="act-lab">Frais labo (DH) <span class="opt-tag">optionnel</span></label>
+          <input type="number" id="act-lab" inputmode="decimal" min="0" step="1" placeholder="0">
+        </div>
+      </div>
+
+      <!-- Payment Status -->
+      <div class="field">
+        <span class="field-label-text">Paiement patient</span>
+        <div class="segmented" id="payment-status-seg" role="group" aria-label="Statut de paiement">
+          <button type="button" class="seg-btn is-active" data-status="paid">Payé</button>
+          <button type="button" class="seg-btn" data-status="partial">Partiel</button>
+          <button type="button" class="seg-btn" data-status="pending">En attente</button>
+        </div>
+      </div>
+
+      <div class="field" id="partial-paid-wrap" hidden>
+        <label for="act-paid-amount">Montant encaissé (DH)</label>
+        <input type="number" id="act-paid-amount" inputmode="decimal" min="0" step="1" placeholder="0">
+        <span class="field-hint" id="partial-remaining-hint">Reste à payer : 0 DH</span>
+      </div>
+
+      <div class="field">
+        <label for="act-note">Note <span class="opt-tag">optionnel</span></label>
+        <input type="text" id="act-note" placeholder="Ex. Dent 36, 2e séance, mutuelle...">
+      </div>
+
+      <!-- Live Preview of Share -->
+      <div class="live-share-preview">
+        <span>Ma part estimée (<strong id="form-pct-label">40 %</strong>)</span>
+        <strong id="form-share-preview">0 DH</strong>
+      </div>
+
+      <div class="sheet-actions">
+        <button type="button" class="btn-danger-ghost" id="delete-act-btn" hidden>Supprimer</button>
+        <button type="submit" class="btn-primary btn-grow" id="save-act-btn">Enregistrer l'acte</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= DIALOG 2: QUICK SETTLE PAYMENT ================= -->
+  <dialog id="payment-dialog" class="modal-dialog" closedby="any" aria-labelledby="payment-dialog-title">
+    <div class="sheet-header">
+      <h1 id="payment-dialog-title" class="sheet-title">Encaisser un paiement</h1>
+      <button type="button" class="icon-btn" id="close-payment-dialog" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <form id="payment-form" class="sheet-body" novalidate>
+      <p class="modal-summary" id="payment-summary-text"></p>
+      <div class="field">
+        <label for="payment-add-input">Nouveau versement reçu (DH)</label>
+        <input type="number" id="payment-add-input" inputmode="decimal" min="0" step="1" required>
+      </div>
+      <div class="modal-actions-col">
+        <button type="button" class="btn-primary btn-full" id="payment-mark-full-btn">Tout solder (Payé en totalité)</button>
+        <button type="submit" class="btn-secondary btn-full">Ajouter ce versement partiel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= DIALOG 3: ADD / EDIT FAVORITE ================= -->
+  <dialog id="fav-dialog" class="modal-dialog" closedby="any" aria-labelledby="fav-dialog-title">
+    <div class="sheet-header">
+      <h1 id="fav-dialog-title" class="sheet-title">Acte favori</h1>
+      <button type="button" class="icon-btn" id="close-fav-dialog" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <form id="fav-form" class="sheet-body" novalidate>
+      <input type="hidden" id="fav-id">
+      <div class="field">
+        <label for="fav-name">Nom de l'acte</label>
+        <input type="text" id="fav-name" placeholder="Ex. Détartrage complet" required data-error="fav-name-err">
+        <div id="fav-name-err" class="error-msg">Veuillez saisir le nom de l'acte.</div>
+      </div>
+      <div class="field">
+        <label for="fav-category">Catégorie</label>
+        <select id="fav-category"></select>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="fav-price">Tarif par défaut (DH)</label>
+          <input type="number" id="fav-price" inputmode="decimal" min="0" step="1" required data-error="fav-price-err">
+          <div id="fav-price-err" class="error-msg">Montant invalide.</div>
+        </div>
+        <div class="field">
+          <label for="fav-lab">Frais labo (DH)</label>
+          <input type="number" id="fav-lab" inputmode="decimal" min="0" step="1" placeholder="0">
+        </div>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn-danger-ghost" id="delete-fav-btn" hidden>Supprimer</button>
+        <button type="submit" class="btn-primary btn-grow">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= DIALOG 4: RESTORE BACKUP ================= -->
+  <dialog id="restore-dialog" class="modal-dialog" closedby="any" aria-labelledby="restore-dialog-title">
+    <div class="sheet-header">
+      <h1 id="restore-dialog-title" class="sheet-title">Restaurer une sauvegarde</h1>
+      <button type="button" class="icon-btn" id="close-restore-dialog" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="modal-summary" id="restore-summary-text"></p>
+      <p class="helper-copy">
+        <strong>Fusionner</strong> conserve vos actes actuels et ajoute ceux du fichier. <strong>Remplacer</strong> efface d'abord les données actuelles.
+      </p>
+      <div class="modal-actions-col">
+        <button type="button" class="btn-primary btn-full" id="restore-merge-btn">Fusionner avec mes données</button>
+        <button type="button" class="btn-danger-outline btn-full" id="restore-replace-btn">Remplacer toutes mes données</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ================= DIALOG 5: CONFIRM DESTRUCTIVE ACTION ================= -->
+  <dialog id="confirm-dialog" class="modal-dialog" aria-labelledby="confirm-dialog-title">
+    <div class="sheet-body">
+      <h1 id="confirm-dialog-title" class="sheet-title">Confirmer la suppression</h1>
+      <p class="modal-summary" id="confirm-dialog-message"></p>
+      <form method="dialog" class="sheet-actions">
+        <button value="cancel" class="btn-secondary btn-grow" autofocus>Annuler</button>
+        <button value="confirm" class="btn-danger btn-grow" id="confirm-dialog-ok">Supprimer</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
